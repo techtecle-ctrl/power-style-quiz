@@ -19,7 +19,6 @@
   .bar{height:4px;background:var(--line);border-radius:2px;margin-top:16px;overflow:hidden}
   .bar i{display:block;height:100%;background:var(--accent);transition:width .25s}
   .btn{background:var(--accent);color:#14100a;border:0;border-radius:8px;padding:12px 22px;font:inherit;font-weight:700;cursor:pointer}
-  input[type=email]{width:100%;padding:12px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;margin:12px 0}
   .emoji{font-size:2.2em}
   .tag{font-style:italic;color:var(--accent)}
   .sect{margin-top:14px}
@@ -41,23 +40,11 @@
     <div class="bar"><i id="prog" style="width:0%"></i></div>
   </div>
 
-  <div class="card hide" id="gate">
-    <div class="qtext">Your result is ready.</div>
-    <p class="dim">Where should we send your full Power Style profile — including your blind spot and this week's drill?</p>
-    <form id="capture">
-      <input type="email" id="email" placeholder="you@work.com" required>
-      <button class="btn" type="submit">Show my Power Style →</button>
-    </form>
-    <p class="small"><a href="#" id="skip" style="color:var(--dim)">Skip — just show the result</a></p>
-  </div>
-
   <div class="card hide" id="result"></div>
 </main>
 
 <script>
 // ---- CONFIG ---------------------------------------------------------------
-// [HUMAN] Replace with the real provider endpoint when chosen (Beehiiv/Kit/etc).
-const CAPTURE_URL = null; // e.g. "https://api.provider.com/v1/subscribe"
 // Support/contact route. Single source of truth — swap here to change it
 // everywhere it renders. Keep in sync with phase1/templates.md.
 const CONTACT = "techtecle@gmail.com";
@@ -69,8 +56,8 @@ const CONTACT = "techtecle@gmail.com";
 const ANALYTICS_URL = null; // e.g. "https://collector.example.com/e"
 // ---------------------------------------------------------------------------
 
-// Funnel instrumentation. Deliberately carries no PII: never the email, never
-// free text — only which question, which archetype was chosen, and timing.
+// Funnel instrumentation. Deliberately carries no PII: the quiz asks for none
+// and takes no free text — only which question, which archetype, and timing.
 // SESSION is a random per-visit id held in memory only; it dies with the tab
 // and cannot follow anyone across sites or visits.
 const DEBUG = new URLSearchParams(location.search).has("debug");
@@ -202,7 +189,7 @@ function render(){
     const b=document.createElement("button"); b.className="opt"; b.textContent=label;
     b.onclick=()=>{track("question_answered",{q:idx+1,choice:arch}); answers.push(arch); idx++;
       document.getElementById("prog").style.width=(idx/Q.length*100)+"%";
-      idx<Q.length?render():gate();};
+      idx<Q.length?render():showResult();};
     box.appendChild(b);
   });
 }
@@ -213,11 +200,6 @@ function score(){
   const q12=answers[11];
   if(tied.length>1&&tied.includes(q12)) tied=[q12,...tied.filter(k=>k!==q12)];
   return tied;
-}
-function gate(){
-  track("gate_reached");
-  document.getElementById("quiz").classList.add("hide");
-  document.getElementById("gate").classList.remove("hide");
 }
 function showResult(){
   const tied=score(), main=ARCH[tied[0]];
@@ -235,21 +217,10 @@ function showResult(){
     <p class="small">Got a situation you want a read on, or something here landed wrong? Email <a href="mailto:${CONTACT}?subject=Power%20Style%3A%20${encodeURIComponent(main.name)}" style="color:var(--accent)">${CONTACT}</a> — a real person reads it.</p>`;
   const shareBtn=r.querySelector("button.btn");
   if(shareBtn) shareBtn.addEventListener("click",()=>track("share_copied",{archetype:tied[0]}));
-  document.getElementById("gate").classList.add("hide");
+  document.getElementById("quiz").classList.add("hide");
   r.classList.remove("hide");
   track("result_shown",{archetype:tied[0],hybrid:tied.length>1});
 }
-document.getElementById("capture").onsubmit=async e=>{
-  e.preventDefault();
-  const email=document.getElementById("email").value, tied=score();
-  if(CAPTURE_URL){
-    try{await fetch(CAPTURE_URL,{method:"POST",headers:{"Content-Type":"application/json"},
-      body:JSON.stringify({email,archetype:tied[0],scores:answers.join("")})});}catch(_){/* non-blocking */}
-  }else{console.log("CAPTURE_STUB",{email,archetype:tied[0]});}
-  track("capture_submitted",{archetype:tied[0],wired:!!CAPTURE_URL}); // never the address itself
-  showResult();
-};
-document.getElementById("skip").onclick=e=>{e.preventDefault();track("capture_skipped");showResult();};
 track("quiz_start",{questions:Q.length});
 render();
 </script>
